@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#111312">
-  <meta name="description" content="Тестовая сирена на три секунды.">
-  <title>Тестовый сигнал</title>
+  <meta name="description" content="Тест звука на телефоне с трёхсекундной сиреной.">
+  <title>Тест звука на телефоне</title>
   <style>
     :root {
       color-scheme: dark;
@@ -67,6 +67,50 @@
 
     p { margin: 0; color: #c3c6b8; }
 
+    button {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: .65rem;
+      width: 100%;
+      min-height: 3.5rem;
+      margin-top: 1.5rem;
+      padding: .65rem 1rem;
+      border: 1px solid transparent;
+      border-radius: .75rem;
+      background: #d7ed65;
+      color: #181d08;
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    button:hover { background: #e4f68e; }
+    button:focus-visible { outline: 2px solid #f5f5ec; outline-offset: 4px; }
+
+    button::before {
+      content: "";
+      border: .4rem solid transparent;
+      border-right: 0;
+      border-left: .65rem solid currentColor;
+    }
+
+    button[data-active] {
+      color: #f5f5ec;
+      background: #292d24;
+      border-color: #676e56;
+    }
+
+    button[data-active]:hover { background: #33392c; }
+
+    button[data-active]::before {
+      width: .65rem;
+      height: .65rem;
+      border: 0;
+      border-radius: .1rem;
+      background: currentColor;
+    }
+
     #status {
       min-height: 1.5rem;
       margin-top: .75rem;
@@ -77,38 +121,51 @@
 <body>
   <main>
     <div class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
-    <h1>Тестовый сигнал</h1>
-    <p>Трёхсекундная сирена на текущей громкости устройства.</p>
+    <h1>Тест звука на телефоне</h1>
+    <p>Проверь, как звучит трёхсекундная сирена на текущей громкости телефона.</p>
+    <button id="play" type="button">Включить сирену</button>
     <p id="status" role="status"></p>
     <audio id="signal" preload="auto" src="signal.wav"></audio>
   </main>
   <script>
+    const button = document.querySelector('#play');
     const audio = document.querySelector('#signal');
     const status = document.querySelector('#status');
+
+    function showState(message, playing = false) {
+      button.toggleAttribute('data-active', playing);
+      button.textContent = playing ? 'Остановить сирену' : 'Включить сирену';
+      status.textContent = message;
+    }
 
     function stopSignal() {
       if (audio.paused || audio.ended) return;
       audio.pause();
-      status.textContent = 'Сигнал остановлен.';
+      audio.currentTime = 0;
+      showState('Сигнал остановлен.');
     }
 
+    button.addEventListener('click', () => {
+      if (!audio.paused && !audio.ended) {
+        stopSignal();
+        return;
+      }
+
+      showState('Запуск сигнала…', true);
+      audio.play().catch(error => {
+        if (error.name !== 'AbortError') showState('Не удалось воспроизвести сигнал.');
+      });
+    });
     audio.addEventListener('playing', () => {
-      status.textContent = 'Сигнал звучит.';
+      if (!audio.paused) showState('Сигнал звучит.', true);
     });
     audio.addEventListener('ended', () => {
-      status.textContent = 'Сигнал завершён.';
+      if (audio.ended) showState('Сигнал завершён.');
     });
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) stopSignal();
     });
     window.addEventListener('pagehide', stopSignal);
-
-    audio.play().catch(error => {
-      if (error.name === 'AbortError') return;
-      status.textContent = error.name === 'NotAllowedError'
-        ? 'Браузер заблокировал автозапуск звука.'
-        : 'Не удалось воспроизвести сигнал.';
-    });
   </script>
 </body>
 </html>
