@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#111312">
+  <meta name="description" content="Тестовая сирена на три секунды.">
+  <title>Тестовый сигнал</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font: 100%/1.5 system-ui, sans-serif;
+      color: #f5f5ec;
+      background: #111312;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      min-height: 100vh;
+      min-height: 100svh;
+      margin: 0;
+      padding: 1.25rem;
+      display: grid;
+      place-items: center;
+      background: radial-gradient(ellipse at 50% 35%, #262915, transparent 70%);
+    }
+
+    main {
+      width: min(100%, 28rem);
+      padding: clamp(1.5rem, 6vw, 2.5rem);
+      border: 1px solid #404339;
+      border-radius: 1.5rem;
+      background: #1b1e19;
+      box-shadow: 0 1.5rem 4rem #0005;
+    }
+
+    .wave {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: .25rem;
+      width: 3.75rem;
+      height: 3.75rem;
+      border: 1px solid #4f5536;
+      border-radius: 1rem;
+      background: #2a2e1d;
+    }
+
+    .wave i {
+      width: .25rem;
+      height: .75rem;
+      border-radius: 1rem;
+      background: #d7ed65;
+    }
+
+    .wave i:nth-child(even) { height: 1.25rem; }
+    .wave i:nth-child(3) { height: 1.75rem; }
+
+    h1 {
+      margin: 1.25rem 0 .5rem;
+      font-size: clamp(1.85rem, 6vw, 2.5rem);
+      line-height: 1.12;
+      letter-spacing: -.04em;
+    }
+
+    p { margin: 0; color: #c3c6b8; }
+
+    button {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: .65rem;
+      width: 100%;
+      min-height: 3.5rem;
+      margin-top: 1.5rem;
+      padding: .65rem 1rem;
+      border: 1px solid transparent;
+      border-radius: .75rem;
+      background: #d7ed65;
+      color: #181d08;
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    button:hover { background: #e4f68e; }
+    button:focus-visible { outline: 2px solid #f5f5ec; outline-offset: 4px; }
+
+    button::before {
+      content: "";
+      border: .4rem solid transparent;
+      border-right: 0;
+      border-left: .65rem solid currentColor;
+    }
+
+    button[data-active] {
+      color: #f5f5ec;
+      background: #292d24;
+      border-color: #676e56;
+    }
+
+    button[data-active]:hover { background: #33392c; }
+
+    button[data-active]::before {
+      width: .65rem;
+      height: .65rem;
+      border: 0;
+      border-radius: .1rem;
+      background: currentColor;
+    }
+
+    #status {
+      min-height: 1.5rem;
+      margin-top: .75rem;
+      color: #c3c6b8;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+    <h1>Тестовый сигнал</h1>
+    <p>Трёхсекундная сирена на текущей громкости устройства.</p>
+    <button id="signal" type="button">Включить сигнал</button>
+    <p id="status" role="status"></p>
+  </main>
+  <script>
+    const button = document.querySelector('#signal');
+    const status = document.querySelector('#status');
+    let audioContext;
+    let activeSignal;
+
+    function showState(message) {
+      button.toggleAttribute('data-active', Boolean(activeSignal));
+      button.textContent = activeSignal ? 'Остановить сигнал' : 'Включить сигнал';
+      status.textContent = message;
+    }
+
+    function stopSignal() {
+      if (!activeSignal) return;
+      const { oscillator } = activeSignal;
+      activeSignal = undefined;
+      oscillator?.stop();
+      showState('Сигнал остановлен.');
+    }
+
+    async function startSignal() {
+      const signal = {};
+      activeSignal = signal;
+      showState('Запуск сигнала…');
+
+      try {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        audioContext ??= new AudioContext();
+        await audioContext.resume();
+        if (activeSignal !== signal) return;
+
+        const oscillator = audioContext.createOscillator();
+        const level = audioContext.createGain();
+        const start = audioContext.currentTime + 0.02;
+        const end = start + 3;
+
+        oscillator.type = 'sine';
+        oscillator.frequency.setValueAtTime(530, start);
+        for (let sweep = 0; sweep < 3; sweep += 1) {
+          oscillator.frequency.linearRampToValueAtTime(920, start + sweep + 0.5);
+          oscillator.frequency.linearRampToValueAtTime(530, start + sweep + 1);
+        }
+
+        level.gain.setValueAtTime(0, start);
+        level.gain.linearRampToValueAtTime(0.16, start + 0.15);
+        level.gain.setValueAtTime(0.16, end - 0.15);
+        level.gain.linearRampToValueAtTime(0, end);
+
+        oscillator.connect(level);
+        level.connect(audioContext.destination);
+        oscillator.addEventListener('ended', () => {
+          oscillator.disconnect();
+          level.disconnect();
+          if (activeSignal !== signal) return;
+          activeSignal = undefined;
+          showState('Сигнал завершён.');
+        }, { once: true });
+        oscillator.start(start);
+        oscillator.stop(end);
+        signal.oscillator = oscillator;
+        showState('Сигнал звучит.');
+      } catch {
+        if (activeSignal !== signal) return;
+        activeSignal = undefined;
+        showState('Не удалось воспроизвести сигнал.');
+      }
+    }
+
+    button.addEventListener('click', () => {
+      if (activeSignal) stopSignal();
+      else void startSignal();
+    });
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) stopSignal();
+    });
+    window.addEventListener('pagehide', stopSignal);
+  </script>
+</body>
+</html>
